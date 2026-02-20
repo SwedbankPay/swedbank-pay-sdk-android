@@ -7,6 +7,7 @@ import com.swedbankpay.mobilesdk.logging.model.EventAction
 import com.swedbankpay.mobilesdk.logging.model.EventModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.Client
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.util.RequestDataUtil
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.PaymentSessionModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -19,16 +20,20 @@ import javax.net.ssl.HttpsURLConnection
 internal object BeaconService {
 
     private var beaconUrl: String? = null
+    private var paymentSession: PaymentSessionModel? = null
     private val beacons: Queue<BeaconInput> = LinkedList()
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-    fun setBeaconUrl(url: String?) {
+    fun setBeaconValues(url: String?, paymentSession: PaymentSessionModel?) {
+        this.paymentSession = paymentSession
         beaconUrl = url
     }
 
-    fun logEvent(eventAction: EventAction) {
+    fun logEvent(eventAction: EventAction, message: String) {
         var beaconInput = BeaconInput(
+            integration = "App",
+            message = message,
             type = BeaconType.CLIENT_EVENT.identifier,
             service = RequestDataUtil.getService(),
             client = RequestDataUtil.getClient<Client>(),
@@ -90,8 +95,10 @@ internal object BeaconService {
 
     private fun makeLogRequest(beaconInput: BeaconInput?) {
         beaconInput?.let {
+            val beaconInputWithId =
+                it.copy(id = paymentSession?.id, instrument = paymentSession?.paymentMethod)
             try {
-                val beaconInputData = Gson().toJson(beaconInput)
+                val beaconInputData = Gson().toJson(beaconInputWithId)
 
                 val url = URL(beaconUrl)
 
