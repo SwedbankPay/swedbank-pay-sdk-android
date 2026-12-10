@@ -7,6 +7,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Log
 import androidx.lifecycle.LiveData
+import com.swedbankpay.mobilesdk.BuildConfig
 import com.swedbankpay.mobilesdk.internal.LOG_TAG
 import androidx.lifecycle.Observer
 import com.swedbankpay.mobilesdk.PaymentFragment
@@ -970,6 +971,10 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
     private fun launchKlarna(task: IntegrationTask) {
         val expects = task.expects?.filterNotNull().orEmpty()
         val clientToken = expects.getStringValueFor(PaymentSessionAPIConstants.KLARNA_CLIENT_TOKEN)
+        if (BuildConfig.DEBUG) {
+            // Names only: the values are the token and the payer's personal data
+            Log.d(LOG_TAG, "Klarna wallet-sdk expects: ${expects.joinToString { it.name.toString() }}")
+        }
 
         // The SDK check also covers a Klarna attempt resumed from a fetched session
         val launchErrorCode = when {
@@ -1001,6 +1006,9 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
     }
 
     private fun onKlarnaResult(walletSdkTask: IntegrationTask, klarnaResult: KlarnaResult) {
+        if (BuildConfig.DEBUG) {
+            Log.d(LOG_TAG, "Klarna outcome: ${klarnaResult.outcome} ${klarnaResult.errorCode ?: ""}")
+        }
         when (klarnaResult.outcome) {
             KlarnaOutcome.AUTHORIZED -> {
                 // Complete the wallet-sdk task by following its parent accomplish-authentication without a body;
@@ -1090,6 +1098,9 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
     }
 
     private fun onSdkProblemOccurred(paymentSessionProblem: PaymentSessionProblem) {
+        if (BuildConfig.DEBUG) {
+            Log.w(LOG_TAG, "SDK problem: $paymentSessionProblem")
+        }
         // We can't recover from these two problems and because of that we clear the state
         if (paymentSessionProblem is PaymentSessionProblem.PaymentSessionEndReached
             || paymentSessionProblem is PaymentSessionProblem.InternalInconsistencyError
@@ -1115,6 +1126,9 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
     }
 
     private fun onSessionProblemOccurred(problemDetails: ProblemDetails) {
+        if (BuildConfig.DEBUG) {
+            Log.w(LOG_TAG, "Session problem: $problemDetails")
+        }
         _paymentSessionState.setValue(PaymentSessionState.SessionProblemOccurred(problemDetails))
 
         stopObservingCallbacks()

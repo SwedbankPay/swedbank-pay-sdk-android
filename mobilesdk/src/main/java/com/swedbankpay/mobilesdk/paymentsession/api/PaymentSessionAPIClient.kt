@@ -1,6 +1,9 @@
 package com.swedbankpay.mobilesdk.paymentsession.api
 
 import com.google.android.gms.tasks.Tasks.call
+import android.util.Log
+import com.swedbankpay.mobilesdk.BuildConfig
+import com.swedbankpay.mobilesdk.internal.LOG_TAG
 import com.swedbankpay.mobilesdk.logging.BeaconService
 import com.swedbankpay.mobilesdk.logging.model.EventAction
 import com.swedbankpay.mobilesdk.logging.model.HttpModel
@@ -118,7 +121,8 @@ internal open class PaymentSessionAPIClient {
                                 error = SwedbankPayAPIError.Error(
                                     message = "Internal server error",
                                     responseCode = responseCode
-                                )
+                                ),
+                                responseBody = connection.readErrorBody()
                             )
                         )
                     )
@@ -249,7 +253,8 @@ internal open class PaymentSessionAPIClient {
                                 error = SwedbankPayAPIError.Error(
                                     message = "Internal server error",
                                     responseCode = responseCode
-                                )
+                                ),
+                                responseBody = connection.readErrorBody()
                             )
                         )
                     )
@@ -266,7 +271,8 @@ internal open class PaymentSessionAPIClient {
                                     error = SwedbankPayAPIError.Error(
                                         message = apiError.detail,
                                         responseCode = responseCode
-                                    )
+                                    ),
+                                    responseBody = response
                                 )
                             )
                         )
@@ -277,7 +283,8 @@ internal open class PaymentSessionAPIClient {
                                     error = SwedbankPayAPIError.Error(
                                         message = e.localizedMessage,
                                         responseCode = responseCode
-                                    )
+                                    ),
+                                    responseBody = response
                                 )
                             )
                         )
@@ -405,6 +412,17 @@ internal open class PaymentSessionAPIClient {
     private fun logAPICall(
         logInfo: ApiCallLogInfo
     ) {
+        if (BuildConfig.DEBUG && logInfo.error == null) {
+            Log.d(LOG_TAG, "Payment session API call: ${logInfo.method} ${logInfo.url} -> ${logInfo.responseStatusCode}")
+        }
+        if (BuildConfig.DEBUG && logInfo.error != null) {
+            Log.w(
+                LOG_TAG,
+                "Payment session API call failed: ${logInfo.method} ${logInfo.url} -> " +
+                        "${logInfo.responseStatusCode}: ${logInfo.error.toReadableMessage()}" +
+                        (logInfo.responseBody?.let { "\nResponse body: $it" } ?: "")
+            )
+        }
         BeaconService.logEvent(
             EventAction.HttpRequest(
                 http = HttpModel(
@@ -424,7 +442,15 @@ internal open class PaymentSessionAPIClient {
         val method: String,
         val duration: Long,
         val responseStatusCode: Int? = null,
-        val error: SwedbankPayAPIError? = null
+        val error: SwedbankPayAPIError? = null,
+        /** Only used for debug logging */
+        val responseBody: String? = null
     )
+
+    private fun HttpsURLConnection.readErrorBody(): String? = try {
+        errorStream?.bufferedReader()?.use { it.readText() }
+    } catch (e: Exception) {
+        null
+    }
 
 }
