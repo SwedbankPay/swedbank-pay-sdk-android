@@ -33,6 +33,8 @@ allprojects {
     repositories {
         google()
         mavenCentral()
+        // Klarna Mobile SDK is only published to Klarna's own repository
+        maven("https://x.klarnacdn.net/mobile-sdk/")
     }
 }
 

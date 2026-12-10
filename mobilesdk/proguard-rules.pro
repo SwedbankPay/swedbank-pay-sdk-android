@@ -5,6 +5,10 @@
 # For more details, see
 #   http://developer.android.com/guide/developing/tools/proguard.html
 
+# The Klarna Mobile SDK is compileOnly: apps without Klarna must still minify.
+# KlarnaService checks at runtime that it is present before any Klarna class is loaded.
+-dontwarn com.klarna.mobile.sdk.**
+
 -keepclassmembers class com.swedbankpay.mobilesdk.internal.JSInterface {
     @android.webkit.JavascriptInterface public <methods>;
 }

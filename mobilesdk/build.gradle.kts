@@ -82,6 +82,9 @@ dependencies {
 
     implementation(libs.googlepay)
 
+    // Optional for merchants: Klarna payments only work when the app adds this dependency itself
+    compileOnly(libs.`klarna-payments`)
+
     compileOnly(libs.`joda-time`)
     implementation(libs.threetenbp)
 

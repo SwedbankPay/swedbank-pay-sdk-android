@@ -39,6 +39,8 @@ class Dependencies(map: Map<String, String>) {
 
     val googlepay by map
 
+    val `klarna-payments` by map
+
     val junit by map
 
     val coroutineplayservices by map
