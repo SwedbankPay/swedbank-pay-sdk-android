@@ -2,7 +2,7 @@
 extra["kotlin_version"] = "1.8.10"
 
 extra["libs"] = mapOf(
-   "android-gradle-plugin" to "com.android.tools.build:gradle:8.5.0",
+   "android-gradle-plugin" to "com.android.tools.build:gradle:8.6.1",
 
    "jgit" to "org.eclipse.jgit:org.eclipse.jgit:6.5.0.202303070854-r",
 
