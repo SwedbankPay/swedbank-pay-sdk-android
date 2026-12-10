@@ -635,6 +635,13 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
     fun makeNativePaymentAttempt(
         instrument: PaymentAttemptInstrument,
     ) {
+        if (instrument is PaymentAttemptInstrument.Klarna && !KlarnaService.isKlarnaSdkAvailable()) {
+            // Klarna isn't offered as an available instrument without the Klarna Mobile SDK
+            Log.e(LOG_TAG, "Klarna needs the Klarna Mobile SDK in the app")
+            onSdkProblemOccurred(PaymentSessionProblem.InternalInconsistencyError)
+            return
+        }
+
         clearSdkControllerMode()
         isPaymentFragmentActive = false
 
@@ -964,6 +971,7 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
         val expects = task.expects?.filterNotNull().orEmpty()
         val clientToken = expects.getStringValueFor(PaymentSessionAPIConstants.KLARNA_CLIENT_TOKEN)
 
+        // The SDK check also covers a Klarna attempt resumed from a fetched session
         val launchErrorCode = when {
             !KlarnaService.isKlarnaSdkAvailable() -> KlarnaErrorCode.NOT_AVAILABLE
             currentActivity == null -> KlarnaErrorCode.NO_ACTIVITY

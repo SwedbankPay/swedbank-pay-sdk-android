@@ -23,6 +23,7 @@ import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.mapper.toAvailableI
 import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.mapper.toSemiColonSeparatedString
 import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.toInstrument
 import com.swedbankpay.mobilesdk.paymentsession.googlepay.model.GooglePayResult
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaService
 import com.swedbankpay.mobilesdk.paymentsession.sca.ScaMethodService
 import com.swedbankpay.mobilesdk.paymentsession.util.extension.safeLet
 import java.net.URL
@@ -514,8 +515,9 @@ internal object SessionOperationHandler {
 
             if (!paymentOutputModel.paymentSession.methods.isNullOrEmpty()) {
                 paymentOutputModel.paymentSession.methods.forEach { method ->
-                    method?.let {
-                        availableMethods.add(it)
+                    // Klarna is only offered when the app includes the Klarna Mobile SDK
+                    if (method != null && (method !is KlarnaMethodModel || KlarnaService.isKlarnaSdkAvailable())) {
+                        availableMethods.add(method)
                     }
                 }
 

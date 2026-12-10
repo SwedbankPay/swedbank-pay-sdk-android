@@ -9,10 +9,12 @@ import com.swedbankpay.mobilesdk.paymentsession.SessionOperationHandler
 import com.swedbankpay.mobilesdk.paymentsession.StepInstruction
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.PaymentOutputModel
+import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.AvailableInstrument
 import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.PaymentAttemptInstrument
 import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaErrorCode
 import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaOutcome
 import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaPaymentContract
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaService
 import com.swedbankpay.mobilesdk.paymentsession.util.JsonUtil.toPaymentOutputModel
 import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
@@ -174,6 +176,18 @@ class KlarnaNextStepTest {
 
         assertEquals(OperationRel.FINALIZE_PAYMENT_ATTEMPT, step?.operationRel)
         assertNull(step?.data)
+    }
+
+    @Test
+    fun klarnaIsNotOfferedWithoutKlarnaSdk() {
+        // The Klarna Mobile SDK is compileOnly, so unit tests run without it like an app that leaves it out
+        assertFalse(KlarnaService.isKlarnaSdkAvailable())
+
+        val step = nextStep(method("Swish", "") + "," + method("Klarna", ""))
+
+        val instruction = step?.instruction as StepInstruction.AvailableInstrumentStep
+        assertTrue(instruction.availableInstruments.any { it is AvailableInstrument.Swish })
+        assertFalse(instruction.availableInstruments.any { it is AvailableInstrument.Klarna })
     }
 
     @Test
