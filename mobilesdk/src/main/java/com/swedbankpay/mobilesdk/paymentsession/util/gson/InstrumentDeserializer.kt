@@ -16,6 +16,7 @@ class InstrumentDeserializer : JsonDeserializer<PaymentMethod> {
             "Swish" -> PaymentMethod.Swish(jsonString)
             "CreditCard" -> PaymentMethod.CreditCard(jsonString)
             "GooglePay" -> PaymentMethod.GooglePay(jsonString)
+            "Klarna" -> PaymentMethod.Klarna(jsonString)
             else -> PaymentMethod.WebBased(jsonString ?: "WebBased")
         }
     }

@@ -36,6 +36,17 @@ sealed class PaymentAttemptInstrument(
             context = activity,
             paymentMethod = GooglePay::class.java.simpleName
         )
+
+    /**
+     * Klarna payment. Requires the app to include the Klarna Mobile SDK
+     * (`com.klarna.mobile.sdk:klarna-payments`) from Klarna's Maven repository.
+     */
+    @Keep
+    class Klarna(internal val activity: Activity) :
+        PaymentAttemptInstrument(
+            context = activity,
+            paymentMethod = Klarna::class.java.simpleName
+        )
 }
 
 @Keep
@@ -49,6 +60,7 @@ fun PaymentAttemptInstrument.toInstrument(): PaymentMethod = when (this) {
     is PaymentAttemptInstrument.CreditCard -> PaymentMethod.CreditCard(this.paymentMethod)
     is PaymentAttemptInstrument.Swish -> PaymentMethod.Swish(this.paymentMethod)
     is PaymentAttemptInstrument.GooglePay -> PaymentMethod.GooglePay(this.paymentMethod)
+    is PaymentAttemptInstrument.Klarna -> PaymentMethod.Klarna(this.paymentMethod)
     else -> PaymentMethod.WebBased(this.paymentMethod)
 }
 

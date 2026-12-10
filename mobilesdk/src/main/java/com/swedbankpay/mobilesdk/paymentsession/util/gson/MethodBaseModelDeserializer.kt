@@ -6,6 +6,7 @@ import com.google.gson.JsonElement
 import com.swedbankpay.mobilesdk.internal.asStringOrNull
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.CreditCardMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.GooglePayMethodModel
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.KlarnaMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.MethodBaseModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.SwishMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.WebBasedMethodModel
@@ -37,6 +38,11 @@ internal class MethodBaseModelDeserializer : JsonDeserializer<MethodBaseModel> {
             "GooglePay" -> context?.deserialize(
                 jsonObject,
                 GooglePayMethodModel::class.java
+            )
+
+            "Klarna" -> context?.deserialize(
+                jsonObject,
+                KlarnaMethodModel::class.java
             )
 
             else -> context?.deserialize(jsonObject, WebBasedMethodModel::class.java)

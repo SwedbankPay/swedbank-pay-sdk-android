@@ -3,6 +3,7 @@ package com.swedbankpay.mobilesdk.paymentsession.exposedmodel.mapper
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.CreditCardMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.CreditCardMethodPrefillModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.GooglePayMethodModel
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.KlarnaMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.MethodBaseModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.SwishMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.SwishMethodPrefillModel
@@ -51,6 +52,10 @@ fun MethodBaseModel.toAvailableInstrument(
 
     is GooglePayMethodModel -> AvailableInstrument.GooglePay(
         paymentMethod = this.paymentMethod?.name ?: "GooglePay",
+    )
+
+    is KlarnaMethodModel -> AvailableInstrument.Klarna(
+        paymentMethod = this.paymentMethod?.name ?: "Klarna",
     )
 
     else -> AvailableInstrument.WebBased(paymentMethod = this.paymentMethod?.name ?: "WebBased")

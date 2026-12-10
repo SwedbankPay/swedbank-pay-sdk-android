@@ -46,6 +46,13 @@ sealed class AvailableInstrument {
     ) : AvailableInstrument()
 
     /**
+     * Klarna native payment
+     */
+    data class Klarna(
+        override val paymentMethod: String
+    ) : AvailableInstrument()
+
+    /**
      * Instruments that can be used for web based payments
      */
     data class WebBased(

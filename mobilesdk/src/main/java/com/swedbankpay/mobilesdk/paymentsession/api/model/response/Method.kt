@@ -72,6 +72,13 @@ internal class GooglePayMethodModel : MethodBaseModel() {
 }
 
 @Keep
+internal class KlarnaMethodModel : MethodBaseModel() {
+    override fun toString(): String {
+        return "KlarnaMethodModel(${super.toString()})"
+    }
+}
+
+@Keep
 sealed class PaymentMethod {
     abstract val name: String
 
@@ -84,6 +91,10 @@ sealed class PaymentMethod {
     ) : PaymentMethod()
 
     data class GooglePay(
+        override val name: String
+    ) : PaymentMethod()
+
+    data class Klarna(
         override val name: String
     ) : PaymentMethod()
 

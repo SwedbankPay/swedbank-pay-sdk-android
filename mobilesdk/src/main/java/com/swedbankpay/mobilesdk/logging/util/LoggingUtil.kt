@@ -52,7 +52,8 @@ internal fun PaymentAttemptInstrument.toExtensionsModel(): ExtensionsModel {
             )
         }
 
-        is PaymentAttemptInstrument.GooglePay -> {
+        is PaymentAttemptInstrument.GooglePay,
+        is PaymentAttemptInstrument.Klarna -> {
             ExtensionsModel(
                 values = values
             )
