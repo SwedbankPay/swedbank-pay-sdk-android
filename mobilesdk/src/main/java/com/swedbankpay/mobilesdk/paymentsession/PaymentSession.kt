@@ -5,7 +5,9 @@ import android.app.Activity
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.util.Log
 import androidx.lifecycle.LiveData
+import com.swedbankpay.mobilesdk.internal.LOG_TAG
 import androidx.lifecycle.Observer
 import com.swedbankpay.mobilesdk.PaymentFragment
 import com.swedbankpay.mobilesdk.PaymentViewModel
@@ -29,6 +31,13 @@ import com.swedbankpay.mobilesdk.paymentsession.api.PaymentSessionAPIClient
 import com.swedbankpay.mobilesdk.paymentsession.api.model.SwedbankPayAPIError
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.FailPaymentAttempt
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.FailPaymentAttemptProblemType
+import com.swedbankpay.mobilesdk.paymentsession.api.PaymentSessionAPIConstants
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.getStringValueFor
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaErrorCode
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaOutcome
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaPaymentInput
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaResult
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaService
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.util.TimeOutUtil
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.ApiErrorType
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.GooglePayMethodModel
@@ -137,7 +146,7 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
     private var currentContext: Context? = null
 
     /**
-     * Is used when opening google pay
+     * Is used when opening google pay or Klarna
      */
     private var currentActivity: Activity? = null
 
@@ -516,6 +525,10 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
                 launchGooglePay(instruction.task)
             }
 
+            is StepInstruction.KlarnaStep -> {
+                launchKlarna(instruction.task)
+            }
+
             is StepInstruction.LaunchClientAppStep -> {
                 launchClientApp(instruction.href)
             }
@@ -627,7 +640,11 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
         currentPaymentOutputModel?.let {
             paymentAttemptInstrument = instrument
             currentContext = instrument.context
-            currentActivity = (instrument as? PaymentAttemptInstrument.GooglePay)?.activity
+            currentActivity = when (instrument) {
+                is PaymentAttemptInstrument.GooglePay -> instrument.activity
+                is PaymentAttemptInstrument.Klarna -> instrument.activity
+                else -> null
+            }
 
             startObservingCallbacks()
 
@@ -940,6 +957,81 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
             )
             onSdkProblemOccurred(PaymentSessionProblem.InternalInconsistencyError)
         }
+    }
+
+    private fun launchKlarna(task: IntegrationTask) {
+        val expects = task.expects?.filterNotNull().orEmpty()
+        val clientToken = expects.getStringValueFor(PaymentSessionAPIConstants.KLARNA_CLIENT_TOKEN)
+
+        val launchErrorCode = when {
+            !KlarnaService.isKlarnaSdkAvailable() -> KlarnaErrorCode.NOT_AVAILABLE
+            currentActivity == null -> KlarnaErrorCode.NO_ACTIVITY
+            clientToken.isNullOrEmpty() -> KlarnaErrorCode.INVALID_CLIENT_TOKEN
+            else -> null
+        }
+
+        if (launchErrorCode != null) {
+            Log.e(LOG_TAG, "Couldn't launch Klarna: $launchErrorCode")
+            failPaymentAttempt(
+                FailPaymentAttempt(
+                    problemType = FailPaymentAttemptProblemType.TECHNICAL_ERROR.identifier,
+                    errorCode = launchErrorCode
+                )
+            )
+            return
+        }
+
+        KlarnaService.launchKlarna(
+            KlarnaPaymentInput(
+                clientToken = requireNotNull(clientToken),
+                returnUrl = orderInfo?.paymentUrl
+            ),
+            requireNotNull(currentActivity)
+        ) { klarnaResult -> onKlarnaResult(task, klarnaResult) }
+    }
+
+    private fun onKlarnaResult(walletSdkTask: IntegrationTask, klarnaResult: KlarnaResult) {
+        when (klarnaResult.outcome) {
+            KlarnaOutcome.AUTHORIZED -> {
+                // Complete the wallet-sdk task by following its parent accomplish-authentication without a body;
+                // the next session response decides what follows (create-authorization, then the outcome)
+                currentPaymentOutputModel?.let { paymentOutputModel ->
+                    SessionOperationHandler.getOperationStepForAccomplishAuthentication(
+                        paymentOutputModel,
+                        walletSdkTask
+                    )?.let {
+                        executeNextStepUntilFurtherInstructions(it)
+                    } ?: onSdkProblemOccurred(PaymentSessionProblem.InternalInconsistencyError)
+                } ?: onSdkProblemOccurred(PaymentSessionProblem.InternalInconsistencyError)
+            }
+
+            KlarnaOutcome.CANCELLED -> failPaymentAttempt(
+                FailPaymentAttempt(
+                    problemType = FailPaymentAttemptProblemType.USER_CANCELLED.identifier
+                )
+            )
+
+            KlarnaOutcome.FAILED -> {
+                Log.e(LOG_TAG, "Klarna failed: ${klarnaResult.errorCode}")
+                failPaymentAttempt(
+                    FailPaymentAttempt(
+                        problemType = FailPaymentAttemptProblemType.TECHNICAL_ERROR.identifier,
+                        errorCode = klarnaResult.errorCode
+                    )
+                )
+            }
+        }
+    }
+
+    private fun failPaymentAttempt(failPaymentAttempt: FailPaymentAttempt) {
+        currentPaymentOutputModel?.let { paymentOutputModel ->
+            SessionOperationHandler.getOperationStepForFailPaymentAttempt(
+                paymentOutputModel,
+                failPaymentAttempt
+            )?.let {
+                executeNextStepUntilFurtherInstructions(it)
+            } ?: onSdkProblemOccurred(PaymentSessionProblem.InternalInconsistencyError)
+        } ?: onSdkProblemOccurred(PaymentSessionProblem.InternalInconsistencyError)
     }
 
     private fun onPaymentComplete(url: String) {

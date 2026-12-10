@@ -6,12 +6,14 @@ import com.swedbankpay.mobilesdk.paymentsession.api.model.request.FailPaymentAtt
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.util.RequestUtil.getRequestDataIfAny
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.IntegrationTask
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.IntegrationTaskRel
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.KlarnaMethodModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.MethodBaseModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationOutputModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.PaymentOutputModel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.ProblemDetails
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.RequestMethod
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.getStringValueFor
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.getValueFor
 import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.AvailableInstrument
 import com.swedbankpay.mobilesdk.paymentsession.exposedmodel.PaymentAttemptInstrument
@@ -32,6 +34,7 @@ internal object SessionOperationHandler {
     private val scaMethodRequestDataPerformed: MutableMap<String?, String> = mutableMapOf()
     private val scaRedirectDataPerformed: MutableMap<String, String> = mutableMapOf()
     private var hasShownAvailableInstruments: Boolean = false
+    private val launchedKlarnaClientTokens: MutableSet<String> = mutableSetOf()
 
     /**
      * This method will figure out what the next step in the payment session will be
@@ -219,6 +222,59 @@ internal object SessionOperationHandler {
             )
         }
 
+        // Search for OperationRel.CREATE_ASSESSMENT (native adapter instrument, after expand-method)
+        val createAssessment =
+            operations.firstOrNull { it.rel == OperationRel.CREATE_ASSESSMENT }
+
+        if (createAssessment != null) {
+            // The payment attempt has been created by expand-method, so the instrument is consumed here,
+            // like it is for startPaymentAttempt
+            clearPaymentAttemptInstrument.invoke()
+            return OperationStep(
+                requestMethod = createAssessment.method,
+                url = URL(createAssessment.href),
+                operationRel = createAssessment.rel,
+                data = createAssessment.rel?.getRequestDataIfAny()
+            )
+        }
+
+        // Search for OperationRel.PREPARE_AUTHENTICATION (native adapter instrument, after create-assessment)
+        val prepareAuthentication =
+            operations.firstOrNull { it.rel == OperationRel.PREPARE_AUTHENTICATION }
+
+        if (prepareAuthentication != null) {
+            return OperationStep(
+                requestMethod = prepareAuthentication.method,
+                url = URL(prepareAuthentication.href),
+                operationRel = prepareAuthentication.rel
+            )
+        }
+
+        // Search for OperationRel.CREATE_AUTHORIZATION (native adapter instrument, after accomplish-authentication)
+        val createAuthorization =
+            operations.firstOrNull { it.rel == OperationRel.CREATE_AUTHORIZATION }
+
+        if (createAuthorization != null) {
+            return OperationStep(
+                requestMethod = createAuthorization.method,
+                url = URL(createAuthorization.href),
+                operationRel = createAuthorization.rel
+            )
+        }
+
+        // Search for OperationRel.FINALIZE_PAYMENT_ATTEMPT (native adapter instrument, after create-authorization).
+        // Not in the ESY-9014 contract yet; seen on stage with the session already Paid. Sent without a body.
+        val finalizePaymentAttempt =
+            operations.firstOrNull { it.rel == OperationRel.FINALIZE_PAYMENT_ATTEMPT }
+
+        if (finalizePaymentAttempt != null) {
+            return OperationStep(
+                requestMethod = finalizePaymentAttempt.method,
+                url = URL(finalizePaymentAttempt.href),
+                operationRel = finalizePaymentAttempt.rel
+            )
+        }
+
         // Search for IntegrationTaskRel.LAUNCH_CLIENT_APP
         val launchClientApp = operations.flatMap { it.tasks ?: listOf() }
             .firstOrNull { task -> task?.rel == IntegrationTaskRel.LAUNCH_CLIENT_APP }
@@ -388,15 +444,32 @@ internal object SessionOperationHandler {
             )
         }
 
-        // GooglePay. Search for IntegrationTaskRel.WALLET_SDK
+        // Search for IntegrationTaskRel.WALLET_SDK (Google Pay or Klarna)
         val walletSdk = operations.flatMap { it.tasks ?: listOf() }
             .firstOrNull { task -> task?.rel == IntegrationTaskRel.WALLET_SDK }
 
         if (walletSdk != null) {
-            // We have an active walletSdk task, this means we should initiate an Google pay Payment Request locally on the device
-            return OperationStep(
-                instruction = StepInstruction.GooglePayStep(walletSdk)
-            )
+            // We have an active walletSdk task. The method owning the task decides which wallet SDK to launch locally on the device
+            val walletSdkMethod = paymentOutputModel.paymentSession.methods
+                ?.firstOrNull { method ->
+                    method?.operations?.any { it?.tasks?.contains(walletSdk) == true } == true
+                }
+
+            if (walletSdkMethod !is KlarnaMethodModel) {
+                return OperationStep(
+                    instruction = StepInstruction.GooglePayStep(walletSdk)
+                )
+            }
+
+            // A Klarna wallet-sdk task is presented once per ClientToken; a repeated sighting
+            // (refetch, duplicate response) must not open Klarna again
+            val clientToken = walletSdk.expects?.filterNotNull()
+                ?.getStringValueFor(PaymentSessionAPIConstants.KLARNA_CLIENT_TOKEN)
+            if (clientToken == null || launchedKlarnaClientTokens.add(clientToken)) {
+                return OperationStep(
+                    instruction = StepInstruction.KlarnaStep(walletSdk)
+                )
+            }
         }
 
         // Search for OperationRel.REDIRECT_PAYER
@@ -529,6 +602,28 @@ internal object SessionOperationHandler {
         }
     }
 
+    /**
+     * The parent 'accomplish-authentication' of a completed Klarna wallet-sdk task. Sent without a body:
+     * the Klarna authorization token stays on the device.
+     */
+    fun getOperationStepForAccomplishAuthentication(
+        paymentOutputModel: PaymentOutputModel,
+        walletSdkTask: IntegrationTask
+    ): OperationStep? {
+        val accomplishAuthentication =
+            paymentOutputModel.paymentSession.allMethodOperations.firstOrNull {
+                it.rel == OperationRel.ACCOMPLISH_AUTHENTICATION && it.tasks?.contains(walletSdkTask) == true
+            }
+
+        return accomplishAuthentication?.let {
+            OperationStep(
+                requestMethod = it.method,
+                url = URL(it.href),
+                operationRel = it.rel
+            )
+        }
+    }
+
     fun getOperationStepForFailPaymentAttempt(
         paymentOutputModel: PaymentOutputModel,
         failPaymentAttempt: FailPaymentAttempt
@@ -566,6 +661,7 @@ internal object SessionOperationHandler {
         hasShownAvailableInstruments = false
         scaMethodRequestDataPerformed.clear()
         scaRedirectDataPerformed.clear()
+        launchedKlarnaClientTokens.clear()
     }
 }
 
@@ -586,6 +682,8 @@ internal sealed class StepInstruction(
     class ScaRedirectStep(val task: IntegrationTask) : StepInstruction(true)
 
     class GooglePayStep(val task: IntegrationTask) : StepInstruction(true)
+
+    class KlarnaStep(val task: IntegrationTask) : StepInstruction(true)
 
     class PaymentSessionCompleted(val url: String) : StepInstruction(true)
 
