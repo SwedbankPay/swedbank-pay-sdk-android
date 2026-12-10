@@ -117,7 +117,18 @@ internal object RequestDataUtil {
 
     private fun getPhoneSize(): DisplayMetrics = Resources.getSystem().displayMetrics
 
-    private fun getVersion() = BuildConfig.SDK_VERSION.take(5)
+    private fun getVersion() = versionNumber(BuildConfig.SDK_VERSION)
+
+    private val VERSION_NUMBER = Regex("""^\d+\.\d+\.\d+""")
+
+    /**
+     * The major.minor.patch part of the SDK version, without git or pre-release suffixes
+     * (5.0.8-21-g1c93b23-SNAPSHOT -> 5.0.8, 5.0.10 -> 5.0.10). The backend offers some payment methods
+     * (Klarna) only from certain versions, so the number must never be cut short.
+     * A version without that pattern (e.g. "local" outside git) is sent as it is.
+     */
+    internal fun versionNumber(sdkVersion: String): String =
+        VERSION_NUMBER.find(sdkVersion)?.value ?: sdkVersion
 
     private fun getLanguage() = Locale.getDefault().toLanguageTag()
 }
