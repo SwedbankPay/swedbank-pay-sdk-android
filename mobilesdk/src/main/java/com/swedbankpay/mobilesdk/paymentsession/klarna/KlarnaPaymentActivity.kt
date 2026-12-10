@@ -30,6 +30,7 @@ internal class KlarnaPaymentActivity : AppCompatActivity(), KlarnaPaymentViewCal
     companion object {
         const val EXTRA_CLIENT_TOKEN = "com.swedbankpay.mobilesdk.klarna.CLIENT_TOKEN"
         const val EXTRA_RETURN_URL = "com.swedbankpay.mobilesdk.klarna.RETURN_URL"
+        const val EXTRA_SESSION_DATA = "com.swedbankpay.mobilesdk.klarna.SESSION_DATA"
         const val EXTRA_OUTCOME = "com.swedbankpay.mobilesdk.klarna.OUTCOME"
         const val EXTRA_ERROR_CODE = "com.swedbankpay.mobilesdk.klarna.ERROR_CODE"
 
@@ -81,8 +82,8 @@ internal class KlarnaPaymentActivity : AppCompatActivity(), KlarnaPaymentViewCal
     }
 
     override fun onInitialized(view: KlarnaPaymentView) {
-        // Consumer data fields from the wallet-sdk task are not defined by the contract yet
-        view.authorize(true, null)
+        // Billing and shipping address from the wallet-sdk task, or null when it has none
+        view.authorize(true, intent.getStringExtra(EXTRA_SESSION_DATA))
     }
 
     override fun onLoaded(view: KlarnaPaymentView) = Unit

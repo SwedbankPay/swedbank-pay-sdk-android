@@ -56,7 +56,9 @@ internal object KlarnaErrorCode {
 
 internal data class KlarnaPaymentInput(
     val clientToken: String,
-    val returnUrl: String?
+    val returnUrl: String?,
+    /** Billing and shipping address JSON for authorize, see [KlarnaSessionData] */
+    val sessionData: String?
 )
 
 /**
@@ -105,6 +107,7 @@ internal class KlarnaPaymentContract : ActivityResultContract<KlarnaPaymentInput
         Intent(context, KlarnaPaymentActivity::class.java)
             .putExtra(KlarnaPaymentActivity.EXTRA_CLIENT_TOKEN, input.clientToken)
             .putExtra(KlarnaPaymentActivity.EXTRA_RETURN_URL, input.returnUrl)
+            .putExtra(KlarnaPaymentActivity.EXTRA_SESSION_DATA, input.sessionData)
 
     override fun parseResult(resultCode: Int, intent: Intent?): KlarnaResult {
         val outcome = intent?.getStringExtra(KlarnaPaymentActivity.EXTRA_OUTCOME)

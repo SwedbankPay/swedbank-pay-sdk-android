@@ -38,6 +38,7 @@ import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaOutcome
 import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaPaymentInput
 import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaResult
 import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaService
+import com.swedbankpay.mobilesdk.paymentsession.klarna.KlarnaSessionData
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.util.TimeOutUtil
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.ApiErrorType
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.GooglePayMethodModel
@@ -984,7 +985,8 @@ class PaymentSession(private var orderInfo: ViewPaymentOrderInfo? = null) {
         KlarnaService.launchKlarna(
             KlarnaPaymentInput(
                 clientToken = requireNotNull(clientToken),
-                returnUrl = orderInfo?.paymentUrl
+                returnUrl = orderInfo?.paymentUrl,
+                sessionData = KlarnaSessionData.from(expects)
             ),
             requireNotNull(currentActivity)
         ) { klarnaResult -> onKlarnaResult(task, klarnaResult) }
