@@ -16,6 +16,7 @@ internal object PaymentSessionAPIConstants {
     const val CREQ = "creq"
     const val TRAMPOLINE_NOTIFICATION_URL = "NotificationUrl"
     const val METHOD_COMPLETION_INDICATOR = "methodCompletionIndicator"
+    const val KLARNA_CLIENT_TOKEN = "ClientToken"
 
     // Query parameters name constants
     const val CRES = "cres"

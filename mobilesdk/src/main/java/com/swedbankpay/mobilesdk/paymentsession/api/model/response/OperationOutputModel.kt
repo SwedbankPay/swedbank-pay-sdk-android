@@ -64,7 +64,22 @@ enum class OperationRel {
     ATTEMPT_PAYLOAD,
 
     @SerializedName("fail-payment-attempt")
-    FAIL_PAYMENT_ATTEMPT
+    FAIL_PAYMENT_ATTEMPT,
+
+    @SerializedName("create-assessment")
+    CREATE_ASSESSMENT,
+
+    @SerializedName("prepare-authentication")
+    PREPARE_AUTHENTICATION,
+
+    @SerializedName("accomplish-authentication")
+    ACCOMPLISH_AUTHENTICATION,
+
+    @SerializedName("create-authorization")
+    CREATE_AUTHORIZATION,
+
+    @SerializedName("finalize-payment-attempt")
+    FINALIZE_PAYMENT_ATTEMPT
 }
 
 @Keep

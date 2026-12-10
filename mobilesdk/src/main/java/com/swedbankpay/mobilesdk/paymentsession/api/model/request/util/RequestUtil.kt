@@ -2,6 +2,7 @@ package com.swedbankpay.mobilesdk.paymentsession.api.model.request.util
 
 import android.util.Base64
 import com.google.gson.GsonBuilder
+import com.swedbankpay.mobilesdk.paymentsession.api.model.request.AdapterInstrumentView
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.AttemptPayload
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.Client
 import com.swedbankpay.mobilesdk.paymentsession.api.model.request.ClientMinimum
@@ -21,6 +22,7 @@ import com.swedbankpay.mobilesdk.paymentsession.api.model.request.SwishAttempt
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel.ATTEMPT_PAYLOAD
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel.COMPLETE_AUTHENTICATION
+import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel.CREATE_ASSESSMENT
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel.CREATE_AUTHENTICATION
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel.CUSTOMIZE_PAYMENT
 import com.swedbankpay.mobilesdk.paymentsession.api.model.response.OperationRel.EXPAND_METHOD
@@ -68,6 +70,9 @@ internal object RequestUtil {
             )
 
             ATTEMPT_PAYLOAD -> getAttemptPayloadData(googlePayResult)
+            // instrumentPayload is optional and not defined by the contract yet, but the API needs a JSON
+            // object: an empty body answers 500 "Value cannot be null. (Parameter 'instance')"
+            CREATE_ASSESSMENT -> "{}"
             FAIL_PAYMENT_ATTEMPT -> getFailPaymentAttemptData(
                 problemType = failPaymentAttempt?.problemType
                     ?: FailPaymentAttemptProblemType.TECHNICAL_ERROR.identifier,
@@ -89,10 +94,15 @@ internal object RequestUtil {
     }
 
     private fun getInstrumentViewsData(instrument: PaymentAttemptInstrument?): String {
-        return InstrumentView(
-            paymentMethod = instrument?.paymentMethod ?: ""
-        ).toJsonString()
+        return when (instrument) {
+            is PaymentAttemptInstrument.Klarna -> AdapterInstrumentView(
+                paymentMethod = instrument.paymentMethod
+            ).toJsonString()
 
+            else -> InstrumentView(
+                paymentMethod = instrument?.paymentMethod ?: ""
+            ).toJsonString()
+        }
     }
 
     private fun getPaymentAttemptDataFor(
