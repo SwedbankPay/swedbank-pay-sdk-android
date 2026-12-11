@@ -4,23 +4,25 @@ on: push
 
 jobs:
   connected_check:
-
     runs-on: macos-latest
+
     strategy:
       matrix:
-        api-level: [28] #wait with this until tests are more stable 33
+        api-level: [28] # wait with this until tests are more stable 33
 
     steps:
-      - uses: actions/checkout@v3
-      - name: set up JDK
-        uses: actions/setup-java@v3
+      - name: Checkout repository
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Set up JDK
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654 # v5.2.0
         with:
           distribution: 'zulu'
           java-version: '17'
-          
+
       - name: Run Connected Checks
         id: testing
-        uses: reactivecircus/android-emulator-runner@v2
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
           api-level: ${{ matrix.api-level }}
           target: google_apis
@@ -28,16 +30,16 @@ jobs:
           disk-size: 8G
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none -memory 5120
           script: |
-            adb logcat -c                             # clear logs, delete any existing pictures
-            mkdir app
-            touch app/emulator.log                    # create log file
-            chmod 777 app/emulator.log                # allow writing to log file
-            adb logcat >> app/emulator.log &          # pipe all logcat messages into log file as a background process
+            adb logcat -c
+            mkdir -p app
+            touch app/emulator.log
+            chmod 777 app/emulator.log
+            adb logcat >> app/emulator.log &
             ./gradlew connectedCheck
-          
+
       - name: Upload Failing Test Report Log
         if: ${{ always() }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: appData
-          path: app/  # path to where all logs and screenshots are
+          path: app/
