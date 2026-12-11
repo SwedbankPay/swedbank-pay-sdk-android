@@ -10,7 +10,9 @@ import android.widget.FrameLayout
 import android.widget.ProgressBar
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import com.klarna.mobile.sdk.api.payments.KlarnaPaymentView
 import com.klarna.mobile.sdk.api.payments.KlarnaPaymentViewCallback
 import com.klarna.mobile.sdk.api.payments.KlarnaPaymentsSDKError
@@ -51,7 +53,7 @@ internal class KlarnaPaymentActivity : AppCompatActivity(), KlarnaPaymentViewCal
         // The merchant shows its own Klarna button, so the Klarna widget is never loaded. The view stays
         // attached (and empty) because Klarna's purchase flow is driven through it.
         val paymentView = KlarnaPaymentView(this, KLARNA_PAYMENT_CATEGORY, this)
-        setContentView(FrameLayout(this).apply {
+        val content = FrameLayout(this).apply {
             addView(
                 paymentView,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -64,7 +66,17 @@ internal class KlarnaPaymentActivity : AppCompatActivity(), KlarnaPaymentViewCal
                     Gravity.CENTER
                 )
             )
-        })
+        }
+        setContentView(content)
+
+        // Apps targeting Android 15+ are drawn edge-to-edge: keep the content clear of the system bars
+        ViewCompat.setOnApplyWindowInsetsListener(content) { view, windowInsets ->
+            val insets = windowInsets.getInsets(
+                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            view.setPadding(insets.left, insets.top, insets.right, insets.bottom)
+            WindowInsetsCompat.CONSUMED
+        }
 
         // Dark status and navigation bar icons on the light background
         WindowCompat.getInsetsController(window, window.decorView).apply {
